@@ -1,0 +1,90 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local isFollowing = false
+local connection = nil
+local originalCameraType = nil
+
+local function getNearestPlayer()
+local nearestPlayer = nil
+local shortestDistance = math.huge
+local myCharacter = player.Character
+local myRootPart = myCharacter and myCharacter:FindFirstChild("HumanoidRootPart")
+
+if not myCharacter or not myRootPart then
+ return nil
+end
+
+for _, otherPlayer in pairs(Players:GetPlayers()) do
+ if otherPlayer ~= player and otherPlayer.Character then
+  local otherRootPart = otherPlayer.Character:FindFirstChild("HumanoidRootPart")
+  if otherRootPart then 
+   local distance = (myRootPart.Position - otherRootPart.Position).Magnitude
+   if distance < shortestDistance then
+    shortestDistance = distance
+    nearestPlayer = otherPlayer
+   end
+  end
+ end
+end
+
+return nearestPlayer
+end
+
+local function updateCamera()
+if not isFollowing then return end
+
+local nearestPlayer = getNearestPlayer()
+if not nearestPlayer or not nearestPlayer.Character then return end
+
+local targetRootPart = nearestPlayer.Character:FindFirstChild("HumanoidRootPart")
+if not targetRootPart then return end
+
+local targetPosition = targetRootPart.Position + Vector3.new(0, 3, -10)
+local currentPosition = camera.CFrame.Position
+local smoothedPosition = currentPosition:Lerp(targetPosition, 0.15)
+
+local lookAtPoint = targetRootPart.Position + Vector3.new(0, 2, 0)
+camera.CFrame = CFrame.lookAt(smoothedPosition, lookAtPoint)
+end
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+if gameProcessed then return end
+if input.KeyCode == Enum.KeyCode.Q then
+if isFollowing then return end
+
+ isFollowing = true
+ originalCameraType = camera.CameraType
+ camera.CameraType = Enum.CameraType.Custom
+
+ if connection then
+  connection:Disconnect()
+ end
+
+ connection = RunService.RenderStepped:Connect(function()
+  updateCamera()
+ end)
+end
+end)
+
+UserInputService.InputEnded:Connect(function(input, gameProcessed)
+if gameProcessed then return end
+if input.KeyCode == Enum.KeyCode.Q then
+isFollowing = false
+
+ if connection then
+  connection:Disconnect()
+  connection = nil
+ end
+
+ if originalCameraType then
+  camera.CameraType = originalCameraType
+ else
+  camera.CameraType = Enum.CameraType.Custom
+ end
+end
+end)
